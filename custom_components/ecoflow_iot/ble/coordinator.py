@@ -847,9 +847,9 @@ class EcoFlowBleCoordinator(DataUpdateCoordinator[None]):
         to discover: whichever one was holding the link is the only candidate.
         The node name is stored rather than the display name - it is what the
         proxy's own actions are named after, and it carries no address.
-        Written only when it changed: every options write wakes the entry's
-        update listener, and a link flapping between two proxies would
-        otherwise rewrite the entry on each reconnect.
+        Written only when it changed: every options write is a registry save,
+        and a link flapping between two proxies would otherwise rewrite the
+        entry on each reconnect.
         """
         node = self._holding_node()
         if not node:
