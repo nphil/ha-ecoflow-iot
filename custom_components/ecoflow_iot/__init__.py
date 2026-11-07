@@ -109,7 +109,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: EcoFlowConfigEntry) -> b
 
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True
 
 
@@ -132,11 +131,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: EcoFlowConfigEntry) -> 
         ble = await async_import_module(hass, f"{__package__}.ble")
 
         await ble.async_remove_entry(hass, entry)
-
-
-async def _async_reload_entry(hass: HomeAssistant, entry: EcoFlowConfigEntry) -> None:
-    """Reload the entry when options change."""
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def _async_register_card(hass: HomeAssistant) -> None:

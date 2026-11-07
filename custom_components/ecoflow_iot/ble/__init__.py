@@ -37,11 +37,9 @@ from ..const import (
     CONF_DEVICE_NAME,
     CONF_LOCAL_NAME,
     CONF_MODEL,
-    CONF_PREFERRED_PROXY,
     CONF_SERIAL,
     CONF_UPDATE_PERIOD,
     CONF_USER_ID,
-    DEFAULT_PREFERRED_PROXY,
     DEFAULT_UPDATE_PERIOD,
     DOMAIN,
 )
@@ -202,7 +200,6 @@ async def async_setup_entry(
         await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
         await coordinator.async_stop()
         raise _shutting_down()
-    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
 
 
@@ -291,20 +288,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: EcoFlowBleConfigEntry) 
     _cancel_reappear_callback(hass, entry)
     unreachable.async_clear(hass, entry)
     link_health.clear(hass.data.setdefault(link_health.STORE_KEY, {}), entry.data[CONF_ADDRESS])
-
-
-async def _async_options_updated(
-    hass: HomeAssistant, entry: EcoFlowBleConfigEntry
-) -> None:
-    """Reload for proxy changes; apply the polling interval without a drop."""
-    coordinator = entry.runtime_data
-    preferred_proxy = (
-        entry.options.get(CONF_PREFERRED_PROXY) or DEFAULT_PREFERRED_PROXY
-    )
-    if coordinator.preferred_proxy != preferred_proxy:
-        await hass.config_entries.async_reload(entry.entry_id)
-        return
-    coordinator.configure(update_period=_update_period(entry))
 
 
 def _update_period(entry: EcoFlowBleConfigEntry) -> int:

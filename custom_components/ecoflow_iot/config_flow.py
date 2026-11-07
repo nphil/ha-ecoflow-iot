@@ -20,9 +20,11 @@ from homeassistant.components.bluetooth import (
 )
 from homeassistant.config_entries import (
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.components.recorder import get_instance
 from homeassistant.const import Platform
@@ -502,8 +504,14 @@ class EcoFlowConfigFlow(ConfigFlow, domain=DOMAIN):
         return EcoFlowOptionsFlow()
 
 
-class EcoFlowBleOptionsFlow(OptionsFlow):
-    """Runtime controls for a Bluetooth device."""
+class EcoFlowBleOptionsFlow(OptionsFlowWithReload):
+    """Runtime controls for a Bluetooth device.
+
+    The entry reloads only when the preferred proxy changes (a new proxy needs a
+    new link). ``OptionsFlowWithReload`` does that once the options are saved, if
+    ``automatic_reload`` is still set; the report interval is applied to the live
+    link instead, so changing it never drops the connection.
+    """
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -520,6 +528,22 @@ class EcoFlowBleOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         """Set the report interval and optional preferred proxy."""
         if user_input is not None:
+            update_period = int(user_input[CONF_UPDATE_PERIOD])
+            preferred_proxy = user_input[CONF_PREFERRED_PROXY]
+            # Only an entry that is set up has a link to reconfigure or replace;
+            # one that is waiting to retry reads the new options when it next
+            # tries, so it needs neither.
+            coordinator = (
+                self.config_entry.runtime_data
+                if self.config_entry.state is ConfigEntryState.LOADED
+                else None
+            )
+            self.automatic_reload = coordinator is not None and (
+                coordinator.preferred_proxy
+                != (preferred_proxy or DEFAULT_PREFERRED_PROXY)
+            )
+            if coordinator is not None and not self.automatic_reload:
+                coordinator.configure(update_period=update_period)
             # Merged, not replaced: options also carry state this form knows
             # nothing about - the proxy that last held the link and the outlet
             # the recovery flow power-cycles - and saving the one visible knob
@@ -528,8 +552,8 @@ class EcoFlowBleOptionsFlow(OptionsFlow):
                 title="",
                 data={
                     **self.config_entry.options,
-                    CONF_UPDATE_PERIOD: int(user_input[CONF_UPDATE_PERIOD]),
-                    CONF_PREFERRED_PROXY: user_input[CONF_PREFERRED_PROXY],
+                    CONF_UPDATE_PERIOD: update_period,
+                    CONF_PREFERRED_PROXY: preferred_proxy,
                 },
             )
 
@@ -567,8 +591,8 @@ class EcoFlowBleOptionsFlow(OptionsFlow):
         )
 
 
-class EcoFlowOptionsFlow(OptionsFlow):
-    """Handle integration options."""
+class EcoFlowOptionsFlow(OptionsFlowWithReload):
+    """Handle integration options; saving a change reloads the entry."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -583,10 +607,10 @@ class EcoFlowOptionsFlow(OptionsFlow):
                 await self._reset_grid_energy()
             result = self.async_create_entry(title="", data=user_input)
             if reset and not changed:
-                # Nothing else changed, so the update listener won't reload;
+                # Nothing else changed, so saving will not reload by itself;
                 # force one so the queued reset reaches the rebuilt entities.
-                self.hass.async_create_task(
-                    self.hass.config_entries.async_reload(self.config_entry.entry_id)
+                self.hass.config_entries.async_schedule_reload(
+                    self.config_entry.entry_id
                 )
             return result
 

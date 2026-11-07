@@ -124,18 +124,25 @@ class EcoFlowBleClimate(EcoFlowBleControlEntity, ClimateEntity):
         if control.max_humidity is not None:
             self._attr_max_humidity = control.max_humidity
 
+    # Temperatures are reported in the unit the device works in; Home Assistant
+    # converts them. 2026.11 reads the native_ names (and logs a warning for the old
+    # ones), 2026.10 knows only the old names. Each property is therefore bound
+    # under both names - one implementation, no warning on either core. Drop the
+    # old-name aliases when support for Home Assistant 2026.10 ends.
     @property
-    def temperature_unit(self) -> str:
+    def native_temperature_unit(self) -> str:
         """Unit the device itself works in."""
         if self._device_reports_unit:
             return device_temperature_unit(self._device)
         return self._declared_unit
 
+    temperature_unit = native_temperature_unit
+
     def _in_device_unit(self, value: float | None) -> float | None:
         """Convert a bound declared by the model into the device's unit."""
         if value is None:
             return None
-        unit = self.temperature_unit
+        unit = self.native_temperature_unit
         if unit == self._declared_unit:
             return value
         return round(
@@ -144,7 +151,7 @@ class EcoFlowBleClimate(EcoFlowBleControlEntity, ClimateEntity):
 
     def _temperature_step(self, step: float) -> float:
         """Step in the device's unit; a half-degree C is a whole degree F."""
-        if self.temperature_unit == self._declared_unit:
+        if self.native_temperature_unit == self._declared_unit:
             return step
         return max(step, 1.0)
 
@@ -214,24 +221,32 @@ class EcoFlowBleClimate(EcoFlowBleControlEntity, ClimateEntity):
         return self._mode_to_hvac.get(self._value(self._key))
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         """Temperature the device measures."""
         return self._value(self._current_temp_prop)
 
+    current_temperature = native_current_temperature
+
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         """Single setpoint of the active mode."""
         return self._value(self._target_temp_prop)
 
+    target_temperature = native_target_temperature
+
     @property
-    def target_temperature_low(self) -> float | None:
+    def native_target_temperature_low(self) -> float | None:
         """Lower setpoint of the thermostatic mode."""
         return self._value(self._target_low_prop)
 
+    target_temperature_low = native_target_temperature_low
+
     @property
-    def target_temperature_high(self) -> float | None:
+    def native_target_temperature_high(self) -> float | None:
         """Upper setpoint of the thermostatic mode."""
         return self._value(self._target_high_prop)
+
+    target_temperature_high = native_target_temperature_high
 
     @property
     def target_humidity(self) -> int | None:

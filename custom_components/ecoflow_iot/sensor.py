@@ -146,6 +146,17 @@ class EcoFlowIntegralSensor(EcoFlowEntity, RestoreSensor):
         # back-dating energy across the restart gap.
         self._accumulate(write=False)
 
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Keep this entity, and its running total, when its entity_id changes.
+
+        Nothing here is keyed on the entity_id, so there is nothing to re-key.
+        Defining the hook is what makes Home Assistant 2026.11 rename the entity
+        in place; without it the entity is removed and added again, and
+        ``async_added_to_hass`` would restore a stale (or no) total.
+        """
+        super().async_entity_id_changed(old_entity_id)
+
     def _consume_reset_request(self) -> bool:
         """Return True (once) if a one-shot reset was queued for this entity."""
         entry_id = self.coordinator.config_entry.entry_id

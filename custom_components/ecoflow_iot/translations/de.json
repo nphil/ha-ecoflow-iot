@@ -766,5 +766,17 @@
     "user_id_missing": {
       "message": "Für dieses Gerät ist keine EcoFlow-Benutzer-ID gespeichert; jede Bluetooth-Sitzung authentifiziert sich damit."
     }
+  },
+  "services": {
+    "release_link": {
+      "name": "Bluetooth-Verbindungen freigeben",
+      "description": "Trennt alle Bluetooth-Geräte von Home Assistant, damit Home Assistant oder ein Bluetooth-Proxy neu gestartet werden kann, ohne eine hängende Verbindung am Akku zurückzulassen. Cloud-Einträge sind nicht betroffen.",
+      "fields": {
+        "resume_after": {
+          "name": "Fortsetzen nach",
+          "description": "Sekunden, nach denen die Verbindungen wieder aufgebaut werden, falls bis dahin kein Neustart erfolgt ist. Bei 0 bleiben sie freigegeben."
+        }
+      }
+    }
   }
 }

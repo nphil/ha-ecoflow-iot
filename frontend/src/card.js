@@ -891,8 +891,19 @@ export class EcoFlowEnergyCard extends LitElement {
   _renderCustomStat(item) {
     if (!item || (!item.entity && !item.name)) return html``;
     const stateObj = item.entity ? this.hass.states[item.entity] : undefined;
+    // Home Assistant 2026.4+ composes the display name (device + entity) in
+    // formatEntityName; friendly_name is the fallback for older releases.
     const name =
-      item.name || stateObj?.attributes?.friendly_name || item.entity || "";
+      item.name ||
+      (stateObj &&
+        (this.hass.formatEntityName?.(
+          stateObj,
+          [{ type: "device" }, { type: "entity" }],
+          { separator: " " },
+        ) ||
+          stateObj.attributes?.friendly_name)) ||
+      item.entity ||
+      "";
     const action = item.tap_action;
     const clickable = !action || action.action !== "none";
     return html`<div

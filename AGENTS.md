@@ -20,7 +20,8 @@ custom_components/ecoflow_iot/
 └── sensor.py / binary_sensor.py / switch.py / number.py / select.py
 docs/devices/       GENERATED per-device entity tables (do not hand-edit)
 scripts/gen_device_docs.py   regenerates docs/devices/
-tests/              test_auth, test_commands, test_helpers, test_registry
+scripts/run_tests.py         runs every file in tests/ (one interpreter per file)
+tests/              one file per area; test_ha_compat.py runs against a real Home Assistant
 ```
 
 ## How to fetch the EcoFlow device docs
@@ -92,27 +93,60 @@ The platform files (`sensor.py`, …) are generic and need **no changes** for a 
 - `docs/devices/**` is generated — never hand-edit; change the device module then rerun
   the generator.
 - Device spec markdowns are **not committed** (licensing); fetch on demand.
+- Options flows subclass `OptionsFlowWithReload`, and the integration never registers a
+  config entry update listener. Reloading from a config flow (`OptionsFlowWithReload`,
+  `async_update_reload_and_abort`) next to a listener reloads twice; Home Assistant
+  deprecated that in 2026.6, refuses `OptionsFlowWithReload` next to a listener now, and
+  makes the rest an error from 2026.12. A flow that must not reload for some change sets
+  `self.automatic_reload = False` and applies the change itself;
+  `tests/test_ha_compat.py` pins this.
+- Entity classes keep both temperature names while Home Assistant 2026.10 is supported:
+  `native_*` (read from 2026.11) and the old names (read before it), bound to one
+  implementation. Drop the old names when 2026.10 support ends.
+- An entity whose state belongs to its entity id (the integral energy sensor, which keeps
+  a running total) implements `async_entity_id_changed`; 2026.11 renames such entities in
+  place instead of removing and re-adding them.
 
 ## Verify
 
-No Home Assistant install is required for the checks (they run under a stub):
+Syntax and the generated docs need nothing installed:
 ```bash
 python3 -m py_compile custom_components/ecoflow_iot/**/*.py        # syntax
-python3 tests/test_registry.py                                     # import + SN resolution
-python3 tests/test_auth.py tests/test_commands.py tests/test_helpers.py  # unit (or pytest)
 python3 scripts/gen_device_docs.py                                 # docs in sync
-python3 -m pytest tests/test_repairs.py -q                          # repairs + unreachable countdown
 ```
-`tests/test_repairs.py` needs `pytest` and `voluptuous` (repairs.py builds a
-selector schema at import). Nothing else here does, so they are not installed
-repo-wide; on a box whose system Python predates 3.12 use an interpreter that
-understands PEP 695 aliases, e.g.
+
+The tests need Home Assistant and its test harness. Make an environment (Python 3.14,
+same as Home Assistant 2026.11) and run the runner:
 ```bash
-uv run --no-project --python 3.13 --with pytest --with voluptuous -- python -m pytest tests/test_repairs.py -q
+uv venv -p 3.14 /tmp/venv-ecoflow
+uv pip install -p /tmp/venv-ecoflow/bin/python "pytest-homeassistant[bluetooth]" \
+    "ecdsa~=0.19" "PyCryptodome~=3.23" "protobuf>=6.30"
+/tmp/venv-ecoflow/bin/python scripts/run_tests.py                          # everything
+/tmp/venv-ecoflow/bin/python scripts/run_tests.py tests/test_ha_compat.py  # chosen files
 ```
-`python3 -m pytest tests` (the whole directory) cannot work: several older test
-files call `sys.exit` at import, which pytest reports as
-`INTERNALERROR> SystemExit: 0`. Name the files, or run them the plain-python way
-above.
-`tests/test_registry.py` imports the whole device package under a fake `homeassistant`
-module and asserts each SN resolves to the right class with unique entity keys.
+`pytest-homeassistant` is versioned like Home Assistant (`==2026.11.0` pins it). For
+Home Assistant 2026.10 or older use `pytest-homeassistant-custom-component` instead,
+at the version that matches the core; do not install both.
+
+`scripts/run_tests.py` starts one interpreter per file because the files are written
+three ways, and `python -m pytest tests` (all in one process) cannot run them together:
+
+- `test_ha_compat.py`, `test_ble_*.py`, `test_auth.py`, `test_commands.py`,
+  `test_helpers.py`, `test_mqtt_reply.py`, `test_preferred_proxy.py`: ordinary pytest
+  files; `test_ha_compat.py` uses the harness's `hass` fixture (options flows, the
+  `release_link` action's `services.yaml`, entity-id renames, climate members).
+- `test_cloud_ble_ownership.py`, `test_coordinator_staleness.py`: pytest files that put a
+  stub `homeassistant` into `sys.modules`; the runner switches the harness plugin off for
+  them.
+- `test_registry.py`, `test_base_load.py`, `test_feed_in_switch.py`, `test_grid_sign.py`,
+  `test_stream_extra.py`: plain scripts that call `sys.exit` at import (pytest reports
+  that as `INTERNALERROR> SystemExit: 0`); the runner runs them with `python`.
+  `test_registry.py` imports the whole device package under a fake `homeassistant`
+  module and asserts each SN resolves to the right class with unique entity keys.
+
+A new test file is an ordinary pytest file unless you add it to `SCRIPTS` or `STUBBED` in
+`scripts/run_tests.py`.
+
+CI (`.github/workflows/ha-compat.yml`) runs the same runner against Home Assistant stable
+and beta on every push and weekly. A red beta leg is the early warning that the next
+Home Assistant release breaks this integration.

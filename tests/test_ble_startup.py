@@ -88,9 +88,6 @@ class FakeEntry:
     def async_on_unload(self, func):
         self.unload_callbacks.append(func)
 
-    def add_update_listener(self, _listener):
-        return lambda: None
-
     def async_create_background_task(self, _hass, coro, name, eager_start=False):
         return asyncio.create_task(coro, name=name)
 

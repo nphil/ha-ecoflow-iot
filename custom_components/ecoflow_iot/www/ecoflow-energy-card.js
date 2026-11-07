@@ -1100,7 +1100,7 @@ var Yo=Object.create;var Fa=Object.defineProperty;var Ko=Object.getOwnPropertyDe
         ${this._metric(de(i.value))}${vi(this)}
       </div>
       <div class="stat-sub">${n}</div>
-    </div>`}_renderCustomStat(i){if(!i||!i.entity&&!i.name)return F``;let r=i.entity?this.hass.states[i.entity]:void 0,n=i.name||r?.attributes?.friendly_name||i.entity||"",c=i.tap_action,f=!c||c.action!=="none";return F`<div
+    </div>`}_renderCustomStat(i){if(!i||!i.entity&&!i.name)return F``;let r=i.entity?this.hass.states[i.entity]:void 0,n=i.name||r&&(this.hass.formatEntityName?.(r,[{type:"device"},{type:"entity"}],{separator:" "})||r.attributes?.friendly_name)||i.entity||"",c=i.tap_action,f=!c||c.action!=="none";return F`<div
       class="stat ${f?"clickable":""}"
       @click=${f?()=>this._handleAction(c,i.entity):null}
     >

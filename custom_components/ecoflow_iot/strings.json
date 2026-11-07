@@ -766,5 +766,17 @@
     "user_id_missing": {
       "message": "No EcoFlow account user ID is stored for this device; every Bluetooth session authenticates with one."
     }
+  },
+  "services": {
+    "release_link": {
+      "name": "Release Bluetooth links",
+      "description": "Disconnects every Bluetooth device from Home Assistant, so Home Assistant or a Bluetooth proxy can be restarted without leaving a stale link on the battery. Cloud entries are not affected.",
+      "fields": {
+        "resume_after": {
+          "name": "Resume after",
+          "description": "Seconds to wait before the links are re-established if Home Assistant has not been restarted by then. Use 0 to leave them released."
+        }
+      }
+    }
   }
 }

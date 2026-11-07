@@ -277,15 +277,20 @@ async def test_wave_climate_follows_device_temperature_unit():
     upstream issue #422.
     """
     _, _, celsius = await _wave_climate(fahrenheit=False)
+    assert celsius.native_temperature_unit == UnitOfTemperature.CELSIUS
+    # Before Home Assistant 2026.11 the old names are the ones it reads.
     assert celsius.temperature_unit == UnitOfTemperature.CELSIUS
     assert (celsius.min_temp, celsius.max_temp) == (16, 30)
     assert celsius.target_temperature_step == 0.5
+    assert celsius.native_target_temperature == 24.0
     assert celsius.target_temperature == 24.0
 
     device, _, fahrenheit = await _wave_climate(fahrenheit=True)
+    assert fahrenheit.native_temperature_unit == UnitOfTemperature.FAHRENHEIT
     assert fahrenheit.temperature_unit == UnitOfTemperature.FAHRENHEIT
     assert (fahrenheit.min_temp, fahrenheit.max_temp) == (61, 86)
     assert fahrenheit.target_temperature_step == 1.0
+    assert fahrenheit.native_target_temperature == 76.0
     assert fahrenheit.target_temperature == 76.0
 
     # HA hands the entity a value already in the entity's unit: pass it straight on.
@@ -380,8 +385,10 @@ async def test_wave_temperature_unit_select_rescales_the_whole_device():
     assert ambient.native_unit_of_measurement == UnitOfTemperature.FAHRENHEIT
     assert ambient.native_value == 76.0
 
+    assert climate.native_temperature_unit == UnitOfTemperature.FAHRENHEIT
     assert climate.temperature_unit == UnitOfTemperature.FAHRENHEIT
     assert (climate.min_temp, climate.max_temp) == (61, 86)
+    assert climate.native_current_temperature == 76.0
     assert climate.current_temperature == 76.0
 
 
