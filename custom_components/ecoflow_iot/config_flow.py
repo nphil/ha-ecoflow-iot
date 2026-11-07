@@ -105,6 +105,9 @@ _LOGIN_REGION_OPTIONS = [
     SelectOptionDict(value="api-cn", label="China, phone number (api-cn.ecoflow.com)"),
 ]
 
+# Shown for "no preferred proxy" in the Bluetooth options form.
+_AUTOMATIC_PROXY_LABEL = "Automatic (strongest signal)"
+
 # One EcoFlow account means one user ID, whatever the device, so it is cached
 # outside the entries: adding a second device must not re-ask for credentials.
 _USER_ID_STORE_KEY = f"{DOMAIN}.user_id"
@@ -155,8 +158,14 @@ def _local_name(service_info: BluetoothServiceInfoBleak, serial: str) -> str:
     return name
 
 
-def _preferred_proxy_choices(hass: HomeAssistant, current: str) -> list[str]:
-    """List live connectable proxy node names, plus the configured offline one."""
+def _preferred_proxy_choices(
+    hass: HomeAssistant, current: str
+) -> list[SelectOptionDict]:
+    """List live connectable proxy node names, plus the configured offline one.
+
+    The first choice is "no preference". Its value is empty, which cannot be a
+    translation key, so its label is given here instead of in the strings.
+    """
     names = {
         scanner.adapter
         for scanner in bluetooth.async_current_scanners(hass)
@@ -164,7 +173,14 @@ def _preferred_proxy_choices(hass: HomeAssistant, current: str) -> list[str]:
     }
     if current:
         names.add(current)
-    return [DEFAULT_PREFERRED_PROXY, *sorted(names)]
+    return [
+        SelectOptionDict(
+            value=DEFAULT_PREFERRED_PROXY, label=_AUTOMATIC_PROXY_LABEL
+        ),
+        *(SelectOptionDict(value=name, label=name) for name in sorted(names)),
+    ]
+
+
 class EcoFlowConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the EcoFlow IoT config flow."""
 
@@ -583,7 +599,6 @@ class EcoFlowBleOptionsFlow(OptionsFlowWithReload):
                             ),
                             mode=SelectSelectorMode.DROPDOWN,
                             custom_value=True,
-                            translation_key=CONF_PREFERRED_PROXY,
                         )
                     ),
                 }

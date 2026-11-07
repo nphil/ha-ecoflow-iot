@@ -202,6 +202,37 @@ async def test_ble_options_for_an_entry_that_is_not_loaded(
     assert entry.options[CONF_PREFERRED_PROXY] == "kitchen-proxy"
 
 
+@pytest.mark.parametrize("stored", [DEFAULT_PREFERRED_PROXY, "kitchen-proxy"])
+async def test_ble_options_form_lists_the_automatic_choice_with_its_own_label(
+    hass: HomeAssistant, enable_bluetooth: None, stored: str
+) -> None:
+    """"No preferred proxy" is the empty value, which cannot be a translation key.
+
+    hassfest rejects an empty key in the strings, so the choice carries its own
+    label; an entry that never named a proxy keeps showing it as selected.
+    """
+    entry = _add_ble_entry(hass)
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_PREFERRED_PROXY: stored}
+    )
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+
+    assert result["type"] is FlowResultType.FORM
+    schema = result["data_schema"].schema
+    marker = next(key for key in schema if key.schema == CONF_PREFERRED_PROXY)
+    config = schema[marker].config
+    assert marker.default() == stored
+    assert config["options"][0] == {
+        "value": DEFAULT_PREFERRED_PROXY,
+        "label": "Automatic (strongest signal)",
+    }
+    if stored:
+        # A proxy that is configured but offline is still listed.
+        assert {"value": stored, "label": stored} in config["options"]
+    assert "translation_key" not in config
+
+
 _CLOUD_OPTIONS: dict[str, Any] = {
     CONF_ENABLE_MQTT: True,
     CONF_POLL_INTERVAL: 60,
