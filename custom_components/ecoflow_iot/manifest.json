@@ -77,5 +77,5 @@
     "PyCryptodome~=3.23",
     "protobuf>=6.30"
   ],
-  "version": "0.52.5"
+  "version": "0.52.6"
 }
