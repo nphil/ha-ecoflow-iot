@@ -386,10 +386,16 @@ def make_affinity_client_class(
                         alt.scanner.name,
                     )
                     if on_choice is not None:
-                        on_choice(alt.scanner.name, False)
+                        on_choice(
+                            alt.scanner.name,
+                            scanner_matches(alt.scanner, preferred),
+                        )
                     return backend
         if on_choice is not None:
-            on_choice(getattr(default_scanner, "name", "?"), False)
+            on_choice(
+                getattr(default_scanner, "name", "?"),
+                scanner_matches(default_scanner, preferred),
+            )
         return default_backend
 
     return type(
